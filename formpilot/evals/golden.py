@@ -37,6 +37,7 @@ class Golden:
     continuation: dict[str, list[dict[str, str]]] = field(default_factory=dict)
     key_version: str = ""
     spot_checked: bool = False
+    review_note: str = ""  # written by the person who spot-checked; kept on regeneration
     corrections: dict[str, Expected] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
 
@@ -67,6 +68,7 @@ class Golden:
             "form_fingerprint": self.form_fingerprint,
             "key_version": self.key_version,
             "spot_checked": self.spot_checked,
+            "review_note": self.review_note,
             "notes": self.notes,
             "corrections": self.corrections,
             "fields": self.fields,

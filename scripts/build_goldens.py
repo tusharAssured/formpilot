@@ -5,6 +5,7 @@
 
 Human edits survive regeneration:
   * "corrections" ({field: value}) is kept and wins over generated values;
+  * "review_note" is kept;
   * "spot_checked" is kept only if the generated values didn't change, so a
     key change forces another look.
 """
@@ -36,6 +37,7 @@ def build_all(root: Path = GOLDEN_DIR) -> dict[Path, str]:
             if path.exists():
                 old = Golden.load(path)
                 golden.corrections = old.corrections
+                golden.review_note = old.review_note
                 same = (old.fields, old.copies, old.continuation) == (
                     golden.fields,
                     golden.copies,

@@ -3,7 +3,8 @@
   "profile_id": "many-locations",
   "form_fingerprint": "v1:89b93a63e7ef409e218f979b76d3550dafba660d90d78462b1b38c5af0b0f68f",
   "key_version": "edge-case-key v1",
-  "spot_checked": false,
+  "spot_checked": true,
+  "review_note": "Accepted by TK on 2026-12-18 as provisionally reviewed; re-review against the first real fill (milestone 5).",
   "notes": [],
   "corrections": {},
   "fields": {

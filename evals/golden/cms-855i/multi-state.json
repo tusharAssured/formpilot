@@ -3,7 +3,8 @@
   "profile_id": "multi-state",
   "form_fingerprint": "v1:cbae7c3d5e57ce50ea92545ce035bedc4b54f38036c7b64778a2bb39b70a65c4",
   "key_version": "cms-855i-key v1",
-  "spot_checked": false,
+  "spot_checked": true,
+  "review_note": "Accepted by TK on 2026-12-18 as provisionally reviewed; re-review against the first real fill (milestone 5).",
   "notes": [],
   "corrections": {},
   "fields": {
