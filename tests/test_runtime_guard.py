@@ -14,6 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 FORBIDDEN = ("anthropic", "formpilot.compile", "formpilot.runtime")
 
@@ -89,6 +91,28 @@ def test_fill_package_cannot_reach_the_model():
     graph = reachable_imports("formpilot.fill")
     assert "formpilot.fill" in graph
     assert _violations(graph) == []
+
+
+# Packages the fill engine will build on (milestone 5) must stay model-free too.
+SHARED = (
+    "formpilot.mapping",
+    "formpilot.db",
+    "formpilot.transforms",
+    "formpilot.schema",
+    "formpilot.extract",
+    "formpilot.costs",
+    "formpilot.config",
+)
+
+
+@pytest.mark.parametrize("package", SHARED)
+def test_shared_packages_cannot_reach_the_model(package):
+    assert _violations(reachable_imports(package)) == []
+
+
+def test_compile_package_is_the_one_that_does():
+    """Sanity check the other way round: the compiler really does use the SDK."""
+    assert "anthropic" in reachable_imports("formpilot.compile")
 
 
 def test_importing_fill_does_not_load_anthropic():

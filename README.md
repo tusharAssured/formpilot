@@ -17,8 +17,9 @@ cost results) arrives with milestone 9.
 |---|---|
 | 1. Form inspection and extraction, outline CLI | done |
 | 2. Provider schema, synthetic profiles, transforms, golden data, scoring | done |
-| 3. Compile step with Claude | next |
-| 4 to 9 | planned |
+| 3. Compile step with Claude (draft mappings, API call log) | done |
+| 4. Review UI and approve flow | next |
+| 5 to 9 | planned |
 
 ## Quick start
 
@@ -28,8 +29,15 @@ pip install -e '.[dev]'
 formpilot inspect forms/cms-855i.pdf            # outline, repeat groups, label conflicts
 formpilot inspect forms/cms-855i.pdf --fields   # every field under its section
 formpilot inspect forms/cms-855i.pdf --json out/cms-855i.json
-pytest
+formpilot compile forms/cms-855i.pdf --dry-run  # the plan and prompt sizes, no API calls
+formpilot compile forms/cms-855i.pdf            # draft mapping from Claude (about $1-2, see below)
+formpilot calls                                 # every API call with tokens and cost
+pytest                                          # never calls the API
 ```
+
+`formpilot compile` needs Anthropic credentials: run `ant auth login`, or copy
+`.env.example` to `.env` and set `ANTHROPIC_API_KEY`. The key is a secret;
+`.env` is git-ignored.
 
 ## Forms
 
@@ -83,6 +91,37 @@ pytest
   Accuracy counts only fields where the expected or filled value is
   non-blank; otherwise an empty fill would score about 78% on CMS-855I.
 
+## The compile step
+
+`formpilot compile` is the only code that calls Claude. It turns a form into a
+**draft** mapping; nothing is filled until a person approves one (milestone 4).
+
+- The form is split into parts of about 60 fields (14 for CMS-855I), starting
+  from lettered subsections and merging small neighbours. Repeat groups send
+  only their first slot; later slots reuse it.
+- Each request is laid out so the expensive part is cached: the system prompt
+  with the rules, transform library and profile schema (cache breakpoint 1,
+  shared by all forms), then the PDF itself plus the outline (breakpoint 2,
+  shared by every part of one form), then the part's fields. The first part
+  runs alone to write the cache; the rest run in parallel and read it.
+- Answers are constrained with structured outputs (`output_config.format`).
+  Claude Opus 5.5 rejects a forced tool choice, so no tool is used. Effort is
+  set explicitly (`high` by default) and server-side refusal fallbacks are on.
+- Every proposed entry is checked before it is stored: the field exists, the
+  profile path exists in the schema, `[i]` is used only inside a bound repeat
+  scope, the transform is in the library and its parameters validate,
+  checkboxes get checkbox transforms, conditions are well formed. Failures
+  are kept with their reasons as `invalid`; fields Claude skipped are
+  `missing`. Neither is ever executed.
+- A repeat scope (a repeat group or a copyable section) is bound to a profile
+  array, e.g. `4/B -> practice_locations`. CMS-855I's general instruction to
+  "copy and complete the applicable section as needed" lets Claude also bind
+  a section with no copy instruction of its own, such as 2B for extra licenses.
+- Every call is logged to `api_calls` with input, output, cache-read and
+  cache-write tokens, estimated cost, latency, stop reason and request id.
+- Prompts live in `prompts/` as versioned files (`compile_system.v1.md`,
+  ...). Each mapping records the prompt versions and a hash of their text.
+
 ## Layout
 
 ```
@@ -90,10 +129,15 @@ formpilot/extract/   PDF -> FormStructure (fields, outline, groups, fingerprint)
 formpilot/schema/    provider profile JSON Schema, validation, path resolver
 formpilot/transforms/ the closed transform library
 formpilot/evals/     golden data, field keys, scoring
+formpilot/mapping/   mapping model, conditions, validation (shared, model-free)
+formpilot/compile/   the only Claude caller: parts, prompts, requests, compile CLI
+formpilot/db/        SQLAlchemy tables: forms, mappings, entries, api_calls
 formpilot/fill/      deterministic fill engine (milestone 5); never imports the model
-formpilot/cli.py     `formpilot inspect`
+formpilot/cli.py     `formpilot inspect | compile | calls`
+prompts/             versioned prompt files
 scripts/             generators for synthetic fixtures
-tests/               pytest; includes the guard that keeps the fill path model-free
+tests/               pytest with a fake Anthropic client; includes the guard that keeps
+                     the fill path (and everything it builds on) model-free
 ```
 
 ## Licensing note

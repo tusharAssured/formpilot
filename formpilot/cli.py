@@ -1,4 +1,9 @@
-"""Command line: ``formpilot inspect forms/cms-855i.pdf``."""
+"""Command line.
+
+formpilot inspect forms/cms-855i.pdf     outline, groups and field summary
+formpilot compile forms/cms-855i.pdf     draft mapping from Claude (needs an API key)
+formpilot calls                          logged API calls and their cost
+"""
 
 from __future__ import annotations
 
@@ -22,7 +27,13 @@ def main(argv: list[str] | None = None) -> int:
         "--json", type=Path, metavar="OUT", help="Also write the full structure as JSON."
     )
 
+    from formpilot.compile.cli import add_parsers, run
+
+    add_parsers(sub)
+
     args = parser.parse_args(argv)
+    if args.command in ("compile", "calls"):
+        return run(args)
     if args.command == "inspect":
         try:
             form = inspect_pdf(args.pdf)
