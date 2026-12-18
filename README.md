@@ -16,8 +16,9 @@ cost results) arrives with milestone 9.
 | Milestone | State |
 |---|---|
 | 1. Form inspection and extraction, outline CLI | done |
-| 2. Provider schema, synthetic profiles, transforms, golden data | next |
-| 3 to 9 | planned |
+| 2. Provider schema, synthetic profiles, transforms, golden data, scoring | done |
+| 3. Compile step with Claude | next |
+| 4 to 9 | planned |
 
 ## Quick start
 
@@ -55,10 +56,40 @@ pytest
 - 3 fields whose tooltip disagrees with the printed label (for example `9-4`
   is printed "City/Town" but its tooltip says "Tax Identification Number of SNF").
 
+## Profiles, transforms and golden data
+
+- `formpilot/schema/provider_profile.v1.json`: the canonical provider profile
+  (JSON Schema). It is form-independent: identity, licenses, practice
+  locations, reassignments, adverse actions, managing employees and so on.
+- `profiles/*.json`: five synthetic profiles, each aimed at an edge case:
+  `simple`, `many-locations` (5 locations, 1 slot on the form),
+  `multi-state` (4 licenses, reassigns all benefits), `adverse-action`
+  (4 actions, 3 table rows) and `sparse` (most optional data missing).
+  Identifiers are fake by construction: SSNs start with 9, NPIs and TINs
+  with 99, phones are 555-01xx.
+- `formpilot/transforms/`: 17 small, deterministic transforms (`date_format`,
+  `split`, `checkbox_equals`, `specialty_marker`, ...). Claude picks one by
+  name with JSON parameters; it never writes code that runs.
+- `formpilot/evals/keys/`: a hand-written field key per form saying what each
+  field should hold for a profile. It is independent of the transforms and
+  the fill engine, so a wrong mapping can't grade itself.
+- `evals/golden/<form>/<profile>.json`: generated golden filled forms
+  (`python scripts/build_goldens.py`), with `REVIEW.md` listing every
+  non-blank expected value for spot-checking. Corrections go in each file's
+  `corrections` and survive regeneration.
+- `formpilot/evals/scoring.py`: field-level scoring (exact for checkboxes and
+  dates, punctuation-insensitive for IDs, normalised for text) with
+  breakdowns by field type, section, repeat group and cross-page fields.
+  Accuracy counts only fields where the expected or filled value is
+  non-blank; otherwise an empty fill would score about 78% on CMS-855I.
+
 ## Layout
 
 ```
 formpilot/extract/   PDF -> FormStructure (fields, outline, groups, fingerprint)
+formpilot/schema/    provider profile JSON Schema, validation, path resolver
+formpilot/transforms/ the closed transform library
+formpilot/evals/     golden data, field keys, scoring
 formpilot/fill/      deterministic fill engine (milestone 5); never imports the model
 formpilot/cli.py     `formpilot inspect`
 scripts/             generators for synthetic fixtures
